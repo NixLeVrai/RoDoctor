@@ -42,6 +42,8 @@ instance("Sound",{SoundId=""},"I04")
 instance("Beam",{Enabled=true,Attachment0=true},"I05")
 instance("Trail",{Enabled=false},nil)
 instance("BasePart",{Transparency=1,CanCollide=true},"I06")
+instance("Animation",{AnimationId=""},"I07")
+instance("Animation",{AnimationId="rbxassetid://1"},nil)
 assert(rules.score({{level="High"},{level="Review"},{level="Info"}})==85)
 assert(rules.score(table.create(10,{level="High"}))==0)
 

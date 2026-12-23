@@ -79,6 +79,8 @@ function Rules.instance(x, emit)
 		emit("I03","Review","High particle rate","Test on mobile and reduce Rate or use short bursts.")
 	elseif x:IsA("Sound") and x.SoundId == "" then
 		emit("I04","Info","Missing sound ID","Assign a sound or confirm a script sets it.")
+	elseif x:IsA("Animation") and x.AnimationId == "" then
+		emit("I07","Info","Missing animation ID","Assign an animation or confirm a script sets it.")
 	elseif x:IsA("Beam") or x:IsA("Trail") then
 		if x.Enabled and (not x.Attachment0 or not x.Attachment1) then
 			emit("I05","Review","Incomplete effect","Set both attachments or disable until configured.")

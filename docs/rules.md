@@ -16,6 +16,7 @@ A source rule reports its first match in each readable script. The scanner masks
 | I04 | Info | Empty SoundId | Check runtime assignment. |
 | I05 | Review | Enabled Beam or Trail missing either attachment | Connect both endpoints before enabling the effect. |
 | I06 | Info | Fully transparent collidable BasePart | Keep intentional barriers and test movement around unintended ones. |
+| I07 | Info | Empty AnimationId | Check runtime assignment. |
 | D01 | Review | Byte-identical source of at least 120 bytes, after the first copy | Check whether copies can share a module. Generated code may be intentional. |
 | D02 | Info | Sibling Sound, Animation or Decal family instances with identical class, name and nonempty asset string | Compare other properties and runtime use. Reusing an asset ID alone is fine. |
 
