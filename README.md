@@ -2,9 +2,13 @@
 
 **A read-only project inspector for Roblox Studio.** Find suspicious Luau patterns, incomplete effects and duplicate assets before a playtest. Select a finding to inspect the object or jump to its source line.
 
-[Download RoDoctor.rbxmx](https://raw.githubusercontent.com/NixLeVrai/RoDoctor/main/RoDoctor.rbxmx) · [Rule reference](docs/rules.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
+**[Install free on the Roblox Creator Store](https://create.roblox.com/store/asset/78411524645377/RoDoctor)** · [Download RoDoctor.rbxmx](https://raw.githubusercontent.com/NixLeVrai/RoDoctor/main/RoDoctor.rbxmx) · [Rule reference](docs/rules.md) · [Contributing](CONTRIBUTING.md) · [MIT](LICENSE)
 
 ## Install
+
+Open the [Creator Store listing](https://create.roblox.com/store/asset/78411524645377/RoDoctor) and choose **Install**. If you already have a local copy, keep only one installation to avoid duplicate toolbars.
+
+### Manual installation
 
 1. Download the raw [plugin file](RoDoctor.rbxmx). If your browser displays XML, save the page as **RoDoctor.rbxmx** without a .txt extension.
 2. Open Studio's **Plugins Folder** from the Plugins tools. On Windows the default folder is `%LOCALAPPDATA%\Roblox\Plugins`.
@@ -45,6 +49,15 @@ rojo build -o RoDoctor.rbxmx
 
 The packaged XML is tracked for one-file installation. [Check](.github/workflows/check.yml) runs the tests and compares a fresh build with the committed file.
 
-## Project status
+## Contribute
 
-**0.1.0 · Preview** — 14 checks. The rules have CLI tests and the scanner has been exercised against temporary Studio instances. Full toolbar and docking behavior still needs a local installation check. See the [Studio checklist](CONTRIBUTING.md#studio-checklist).
+[Browse good first issues](https://github.com/NixLeVrai/RoDoctor/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) for small tasks in documentation, tests, diagnostics and the Studio panel. Read [the contributor guide](CONTRIBUTING.md) and comment on the issue before starting.
+
+## 0.1.1 · Creator Store version 2
+
+- L02 no longer treats identifiers such as `end_meeting` as a loop terminator.
+- L03 skips named function declarations such as `local function wait()` while still checking calls on the same line.
+- L06 ignores methods such as `CustomGetDescendants`.
+- L05 checks for disconnections once per script instead of rescanning the source for every listener.
+
+The 35 automated checks pass in Luau and Studio. Studio checks also covered overlapping selections, source navigation, deleted targets, search, result limits, cancellation and JSON export. See the [manual checklist](CONTRIBUTING.md#studio-checklist) for future releases.

@@ -246,6 +246,7 @@ function Rules.source(source, emit)
 		return
 	end
 	local seen = {}
+	local hasDisconnect = code:find(":Disconnect%s*%(") ~= nil
 	local previousLoop = false
 	for n,line in ipairs(code:split("\n")) do
 		local function once(id,level,title,fix)
@@ -254,21 +255,22 @@ function Rules.source(source, emit)
 				emit(id,level,title,fix,n)
 			end
 		end
-		if line:find("while%s+true%s+do%s*end%f[%W]") then
+		if line:find("while%s+true%s+do%s*end%f[^%w_]") then
 			once("L02","High","Empty infinite loop","Remove the loop or add a terminating condition and yield.")
 		end
+		local calls = line:gsub("%f[%w_]function%s+[%a_][%w_]*%s*%(", " (")
 		for _,name in {"wait","spawn","delay"} do
-			if (" "..line):find("[^%w_%.:]"..name.."%s*%(") then
+			if (" "..calls):find("[^%w_%.:]"..name.."%s*%(") then
 				once("L03","Review","Legacy scheduler call","Review timing before switching to task."..name..".")
 			end
 		end
 		if line:find(":connect%s*%(") then
 			once("L04","Review","Legacy connection syntax","Use :Connect() and plan when to disconnect.")
 		end
-		if line:match("^%s*[%w_%.]+%s*:Connect%s*%(") and not code:find(":Disconnect%s*%(") then
+		if line:match("^%s*[%w_%.]+%s*:Connect%s*%(") and not hasDisconnect then
 			once("L05","Review","Check listener lifetime","If the signal outlives its owner, keep the connection and disconnect on cleanup.")
 		end
-		if line:find("GetDescendants%s*%(") and (previousLoop or line:find("while%s+")) then
+		if line:find("%f[%w_]GetDescendants%s*%(") and (previousLoop or line:find("while%s+")) then
 			once("L06","Review","Traversal in a loop","Cache the needed objects or update a set when children change.")
 		end
 		if line:find("%S") then previousLoop = line:find("while%s+.-do%s*$") ~= nil end
