@@ -1,0 +1,389 @@
+<roblox version="4">
+  <Item class="Folder" referent="0">
+    <Properties>
+      <string name="Name">RoDoctor</string>
+    </Properties>
+    <Item class="Script" referent="1">
+      <Properties>
+        <string name="Name">Main</string>
+        <token name="RunContext">0</token>
+        <string name="Source"><![CDATA[local scan = require(script.Parent.Scan)
+local selection = game:GetService("Selection")
+local editor = game:GetService("ScriptEditorService")
+local http = game:GetService("HttpService")
+local toggle = plugin:CreateToolbar("RoDoctor"):CreateButton("RoDoctor.Toggle","Inspect this place","","RoDoctor")
+toggle.ClickableWhenViewportHidden = true
+local widget = plugin:CreateDockWidgetPluginGuiAsync("Nix.RoDoctor.v1",
+	DockWidgetPluginGuiInfo.new(Enum.InitialDockState.Right,false,false,405,590,340,350))
+widget.Title = "RoDoctor"
+
+local rgb = Color3.fromRGB
+local bg, panel, ink, muted = rgb(15,21,32), rgb(29,40,56), rgb(240,246,255), rgb(166,187,209)
+local mint = rgb(85,231,192)
+local colors = {High=rgb(255,131,129), Review=rgb(255,200,107), Info=rgb(130,192,255)}
+local function make(class,parent,props)
+	local x = Instance.new(class)
+	for k,v in props do x[k] = v end
+	x.Parent = parent
+	return x
+end
+local function rect(class,parent,x,y,w,h,color)
+	local obj = make(class,parent,{
+		Position=UDim2.fromOffset(x,y), Size=UDim2.new(w<=0 and 1 or 0,w,h<=0 and 1 or 0,h),
+		BackgroundColor3=color or bg, BorderSizePixel=0,
+	})
+	if color then make("UICorner",obj,{CornerRadius=UDim.new(0,7)}) end
+	return obj
+end
+local root = rect("Frame",widget,0,0,0,0)
+local function label(parent,text,x,y,w,h,size,color,bold)
+	local t = rect("TextLabel",parent,x,y,w,h)
+	t.BackgroundTransparency = 1
+	t.Text = text
+	t.TextSize = size
+	t.Font = bold and Enum.Font.GothamBold or Enum.Font.Gotham
+	t.TextColor3 = color
+	t.TextTruncate = Enum.TextTruncate.AtEnd
+	t.TextXAlignment = Enum.TextXAlignment.Left
+	return t
+end
+local function button(parent,title,x,y,w,h,accent)
+	local b = rect("TextButton",parent,x,y,w,h,accent and mint or panel)
+	b.Text,b.TextSize,b.Font,b.TextColor3 = title,13,Enum.Font.GothamBold,accent and bg or ink
+	return b
+end
+label(root,"+  RoDoctor",14,9,156,30,21,mint,true)
+local score = label(root,"— / 100",175,9,-190,30,20,ink,true)
+score.TextXAlignment = Enum.TextXAlignment.Right
+local status = label(root,"Choose a scope to start.",15,41,-30,22,13,muted)
+local all = button(root,"Scan place",14,72,113,34,true)
+local pick = button(root,"Selection",134,72,97,34)
+local export = button(root,"JSON",238,72,-252,34)
+local filter = button(root,"All",14,116,88,31)
+local search = rect("TextBox",root,109,116,-123,31,panel)
+search.ClearTextOnFocus = false
+search.Text,search.PlaceholderText = "","Search rule, title or path"
+search.TextColor3,search.PlaceholderColor3,search.TextSize,search.Font = ink,muted,13,Enum.Font.Gotham
+make("UIPadding",search,{PaddingLeft=UDim.new(0,9),PaddingRight=UDim.new(0,9)})
+local caption = label(root,"Results appear here.",15,154,-30,21,12,muted)
+local list = rect("ScrollingFrame",root,14,181,-28,-188)
+list.CanvasSize = UDim2.new()
+list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+list.ScrollBarThickness = 4
+list.ScrollBarImageColor3 = muted
+make("UIListLayout",list,{Padding=UDim.new(0,7),SortOrder=Enum.SortOrder.LayoutOrder})
+local report = rect("TextBox",root,14,181,-28,-195,panel)
+report.Visible,report.MultiLine,report.ClearTextOnFocus = false,true,false
+report.TextWrapped,report.TextColor3,report.TextSize,report.Font = true,ink,13,Enum.Font.Code
+report.TextYAlignment,report.TextXAlignment = Enum.TextYAlignment.Top,Enum.TextXAlignment.Left
+local data, running, cancel = nil,false,false
+local levels,mode,limit = {"All","High","Review","Info"},1,50
+
+local function jump(item)
+	if not item.target:IsDescendantOf(game) then
+		status.Text = "Object moved or removed. Scan again."
+		return
+	end
+	selection:Set({item.target})
+	if item.line then
+		local ok = pcall(function()
+			assert(editor:OpenScriptDocumentAsync(item.target))
+			local doc = editor:FindScriptDocument(item.target)
+			assert(doc:RequestSetSelectionAsync(item.line,1))
+		end)
+		if not ok then status.Text = "Selected object. Check line "..item.line.." manually." end
+	end
+end
+
+local function card(item,index)
+	local b = button(list,"",0,0,-8,108)
+	b.LayoutOrder = index
+	label(b,item.level:upper().."   /   "..item.id,12,6,-24,16,11,colors[item.level],true)
+	label(b,item.title,12,23,-24,21,15,ink,true)
+	label(b,(item.line and ("L"..item.line.."   ") or "")..item.path,12,45,-24,17,12,muted)
+	local fix = label(b,item.fix,12,65,-24,36,12,ink)
+	fix.TextWrapped = true
+	fix.TextTruncate = Enum.TextTruncate.None
+	fix.AutomaticSize = Enum.AutomaticSize.Y
+	b.AutomaticSize = Enum.AutomaticSize.Y
+	make("UIPadding",b,{PaddingBottom=UDim.new(0,6)})
+	b.Activated:Connect(function() jump(item) end)
+end
+
+local function render()
+	list.Visible,report.Visible,export.Text = true,false,"JSON"
+	report.Text = ""
+	for _,child in list:GetChildren() do
+		if child:IsA("GuiObject") then child:Destroy() end
+	end
+	if not data then return end
+	local count = 0
+	local query = search.Text:lower()
+	for _,item in data.items do
+		local key = item.id.." "..item.path.." "..item.title
+		if (mode == 1 or item.level == levels[mode]) and key:lower():find(query,1,true) then
+			count += 1
+			if count <= limit then card(item,count) end
+		end
+	end
+	caption.Text = string.format("%d matches   /   %d findings   ·   Click to inspect",count,#data.items)
+	if count > limit then
+		local more = button(list,"Show 50 more",0,0,-8,34)
+		more.LayoutOrder = limit+1
+		more.Activated:Connect(function() limit += 50 render() end)
+	elseif count == 0 then
+		label(list,#data.items == 0 and "No findings in scanned objects." or "No matches. Check the filters.",0,0,-10,38,14,mint,true)
+	end
+end
+local function reset()
+	limit = 50
+	list.CanvasPosition = Vector2.zero
+	render()
+end
+filter.Activated:Connect(function()
+	mode = mode % #levels + 1
+	filter.Text = levels[mode]
+	reset()
+end)
+search:GetPropertyChangedSignal("Text"):Connect(reset)
+export.Activated:Connect(function()
+	if not data or running then return end
+	if report.Visible then render() return end
+	local rows = {}
+	for i,item in data.items do
+		local row = table.clone(item)
+		row.target = nil
+		rows[i] = row
+	end
+	local json = http:JSONEncode({version=1,scope=data.scope,score=data.score,
+		total=data.total,skipped=data.skipped,findings=rows})
+	if #json > 190000 then
+		status.Text = "Report too large. Scan a smaller selection."
+		return
+	end
+	report.Text,report.Visible,list.Visible,export.Text = json,true,false,"Back"
+	caption.Text = "Select all and copy. Includes object paths."
+	report:CaptureFocus()
+	report.CursorPosition,report.SelectionStart = #json+1,1
+end)
+local function start(selected)
+	if running then cancel = true return end
+	if not game:GetService("RunService"):IsEdit() then
+		status.Text = "Stop the playtest before scanning."
+		return
+	end
+	local scope = selected and selection:Get() or nil
+	if scope and #scope == 0 then status.Text = "Select objects in Explorer first." return end
+	running,cancel,all.Text,pick.Text = true,false,"Cancel","Cancel"
+	status.Text = "Scanning…"
+	local ok,result = pcall(scan,scope,function(n)
+		status.Text = string.format("Scanning %d objects…",n)
+		task.wait()
+		return not cancel
+	end)
+	running,all.Text,pick.Text = false,"Scan place","Selection"
+	if not ok then status.Text = "Scan failed. Try a smaller selection." warn(result) return end
+	if not result or cancel then status.Text = "Cancelled. Previous results retained." return end
+	data = result
+	data.scope = selected and "Selection" or "Place"
+	score.Text = tostring(data.score).." / 100"
+	status.Text = string.format("%s   ·   %d objects   ·   %d skipped",data.scope,data.total,data.skipped)
+	mode,filter.Text,search.Text = 1,"All",""
+	reset()
+end
+all.Activated:Connect(function() start(false) end)
+pick.Activated:Connect(function() start(true) end)
+toggle.Click:Connect(function() widget.Enabled = not widget.Enabled end)
+widget:GetPropertyChangedSignal("Enabled"):Connect(function()
+	toggle:SetActive(widget.Enabled)
+	if not widget.Enabled then cancel = true end
+end)
+toggle:SetActive(widget.Enabled)
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="2">
+      <Properties>
+        <string name="Name">Rules</string>
+        <string name="Source"><![CDATA[-- Pure checks. Preserve line breaks while masking literal text and comments.
+local Rules = {}
+
+local function mask(s)
+	local out, i = {}, 1
+	while i <= #s do
+		local c = s:sub(i,i)
+		local comment = s:sub(i,i+1) == "--"
+		local start = comment and i+2 or i
+		local eq = s:match("^%[(=*)%[", start)
+		local last
+		if eq then
+			local _, stop = s:find("]"..eq.."]", start+#eq+2, true)
+			last = stop or #s
+		elseif comment then
+			last = (s:find("\n", i, true) or (#s+1))-1
+		elseif c == '"' or c == "'" or c == "\x60" then
+			last = i+1
+			while last <= #s and s:sub(last,last) ~= c do
+				last += s:sub(last,last) == "\\" and 2 or 1
+			end
+		end
+		if last then
+			table.insert(out, (s:sub(i,last):gsub("[^\n]", " ")))
+			i = last+1
+		else
+			local stop = s:find("[%'\"%[%-%z\x60]",i+1) or #s+1
+			table.insert(out,s:sub(i,stop-1))
+			i = stop
+		end
+	end
+	return table.concat(out)
+end
+
+function Rules.source(source, emit)
+	local code = mask(source)
+	if not code:find("%S") then
+		emit("L01","Info","Empty script","Check for a placeholder before removing it.")
+		return
+	end
+	local seen = {}
+	local previousLoop = false
+	for n,line in ipairs(code:split("\n")) do
+		local function once(id,level,title,fix)
+			if not seen[id] then
+				seen[id] = true
+				emit(id,level,title,fix,n)
+			end
+		end
+		if line:find("while%s+true%s+do%s*end%f[%W]") then
+			once("L02","High","Empty infinite loop","Remove the loop or add a terminating condition and yield.")
+		end
+		for _,name in {"wait","spawn","delay"} do
+			if (" "..line):find("[^%w_%.:]"..name.."%s*%(") then
+				once("L03","Review","Legacy scheduler call","Review timing before switching to task."..name..".")
+			end
+		end
+		if line:find(":connect%s*%(") then
+			once("L04","Review","Legacy connection syntax","Use :Connect() and plan when to disconnect.")
+		end
+		if line:match("^%s*[%w_%.]+%s*:Connect%s*%(") and not code:find(":Disconnect%s*%(") then
+			once("L05","Review","Check listener lifetime","If the signal outlives its owner, keep the connection and disconnect on cleanup.")
+		end
+		if line:find("GetDescendants%s*%(") and (previousLoop or line:find("while%s+")) then
+			once("L06","Review","Traversal in a loop","Cache the needed objects or update a set when children change.")
+		end
+		if line:find("%S") then previousLoop = line:find("while%s+.-do%s*$") ~= nil end
+	end
+end
+
+function Rules.instance(x, emit)
+	if x:IsA("BaseScript") and not x.Enabled then
+		emit("I01","Info","Disabled script","Confirm this script is enabled at runtime or keep it as a template.")
+	elseif (x:IsA("Folder") or x.ClassName == "Model") and #x:GetChildren() == 0 then
+		emit("I02","Info","Empty container","Check runtime references before removing this container.")
+	elseif x:IsA("ParticleEmitter") and x.Enabled and x.Rate >= 200 then
+		emit("I03","Review","High particle rate","Test on mobile and reduce Rate or use short bursts.")
+	elseif x:IsA("Sound") and x.SoundId == "" then
+		emit("I04","Info","Missing sound ID","Assign a sound or confirm a script sets it.")
+	elseif x:IsA("Beam") or x:IsA("Trail") then
+		if x.Enabled and (not x.Attachment0 or not x.Attachment1) then
+			emit("I05","Review","Incomplete effect","Set both attachments or disable until configured.")
+		end
+	elseif x:IsA("BasePart") and x.Transparency == 1 and x.CanCollide then
+		emit("I06","Info","Invisible collider","Keep intentional barriers. Check CanCollide on decorative parts.")
+	end
+end
+
+function Rules.score(items)
+	local penalty = 0
+	for _,item in items do
+		penalty += ({High=12,Review=3,Info=0})[item.level]
+	end
+	return math.max(0,100-penalty)
+end
+
+return Rules
+]]></string>
+      </Properties>
+    </Item>
+    <Item class="ModuleScript" referent="3">
+      <Properties>
+        <string name="Name">Scan</string>
+        <string name="Source"><![CDATA[local Rules = require(script.Parent.Rules)
+local editor = game:GetService("ScriptEditorService")
+local roots = {
+	"Workspace", "ReplicatedFirst", "ReplicatedStorage", "ServerScriptService",
+	"ServerStorage", "StarterGui", "StarterPack", "StarterPlayer", "Lighting", "SoundService",
+}
+
+return function(selection, progress)
+	local queue = {}
+	if selection then
+		queue = table.clone(selection)
+	else
+		for _,name in roots do
+			local root = game:FindFirstChildOfClass(name)
+			if root then table.insert(queue,root) end
+		end
+	end
+	local seen, copies, items = {}, {}, {}
+	local total, skipped, index = 0, 0, 1
+	local function inspect(x)
+		local function emit(id,level,title,fix,line)
+			table.insert(items,{
+				id=id,level=level,title=title,fix=fix,line=line,
+				target=x,path=x:GetFullName(),
+			})
+		end
+		Rules.instance(x,emit)
+		if x:IsA("LuaSourceContainer") then
+			local source = editor:GetEditorSource(x)
+			if type(source) ~= "string" or #source > 512000 then
+				skipped += 1
+				return
+			end
+			Rules.source(source,emit)
+			if #source >= 120 then
+				local original = copies[source]
+				if original then
+					emit("D01","Review","Identical source","Compare with "..original.." before extracting a shared module.")
+				else
+					copies[source] = x:GetFullName()
+				end
+			end
+		elseif x:IsA("Sound") or x:IsA("Animation") or x:IsA("Decal") then
+			local key = x:IsA("Sound") and x.SoundId or x:IsA("Animation") and x.AnimationId or x.Texture
+			if key ~= "" then
+				local bucket = copies[x.Parent] or {}
+				copies[x.Parent] = bucket
+				local fingerprint = x.ClassName.."|"..x.Name.."|"..key
+				if bucket[fingerprint] then
+					emit("D02","Info","Repeated sibling asset","Compare settings and usage before removing a copy.")
+				end
+				bucket[fingerprint] = true
+			end
+		end
+	end
+	while index <= #queue do
+		local x = queue[index]
+		if not seen[x] and x.Parent then
+			seen[x] = true
+			total += 1
+			for _,child in x:GetChildren() do table.insert(queue,child) end
+			if not pcall(inspect,x) then skipped += 1 end
+		end
+		if index % 125 == 0 and not progress(total) then return nil end
+		index += 1
+	end
+	local order = {High=1,Review=2,Info=3}
+	table.sort(items,function(a,b)
+		if a.level ~= b.level then return order[a.level] < order[b.level] end
+		if a.id ~= b.id then return a.id < b.id end
+		return a.path < b.path
+	end)
+	return {items=items,total=total,skipped=skipped,score=Rules.score(items)}
+end
+]]></string>
+      </Properties>
+    </Item>
+  </Item>
+</roblox>

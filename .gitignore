@@ -1,0 +1,5 @@
+*.rbxl*
+*.lock
+.DS_Store
+.vscode/
+sourcemap.json
