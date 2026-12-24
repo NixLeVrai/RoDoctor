@@ -60,4 +60,4 @@ The packaged XML is tracked for one-file installation. [Check](.github/workflows
 - L06 ignores methods such as `CustomGetDescendants`.
 - L05 checks for disconnections once per script instead of rescanning the source for every listener.
 
-The 35 automated checks pass in Luau and Studio. Studio checks also covered overlapping selections, source navigation, deleted targets, search, result limits, cancellation and JSON export. See the [manual checklist](CONTRIBUTING.md#studio-checklist) for future releases.
+The 37 automated checks pass in Luau and Studio. Studio checks also covered overlapping selections, source navigation, deleted targets, search, result limits, cancellation and JSON export. See the [manual checklist](CONTRIBUTING.md#studio-checklist) for future releases.
