@@ -31,6 +31,23 @@ Example for a selected Sound with no asset assigned
 }
 ```
 
+Now give the Sound a SoundId, select it again and rescan. You should get something like this:
+
+```json
+{
+  "version": 1,
+  "scope": "Selection",
+  "score": 100,
+  "total": 1,
+  "skipped": 0,
+  "findings": []
+}
+```
+
+The Sound still got scanned (`total` is 1), but the I04 warning is gone. The score is 100 both times because Info findings don't take off any points, so look at the findings too and not just the score.
+
+Keep an eye on `skipped` as well. If something got skipped it wasn't fully checked, so a missing warning doesn't always mean it's fixed. Check skipped objects by hand or scan again before trusting the comparison.
+
 Source matches may also have a one-based numeric `line`. Paths are descriptive and may collide when siblings share a name. The report excludes source text. Editing the JSON box only changes your temporary copy.
 
 ## Troubleshooting
